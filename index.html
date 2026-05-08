@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dansk Moms Beregner</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1550362903038720"
+     crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+    <div class="page-wrapper">
+    <!-- Left Sidebar: TradingView Widget -->
+    <aside class="ad-sidebar ad-sidebar-left">
+        <!-- TradingView Widget BEGIN -->
+        <div id="tradingview-widget-wrapper"></div>
+        <!-- TradingView Widget END -->
+        <script>
+        (function() {
+            var exchangeMap = {
+                'DK': { exchange: 'OMXCOP', locale: 'da_DK', label: 'Stocks today' },
+                'SE': { exchange: 'OMXSTO', locale: 'sv_SE', label: 'Aktier idag' },
+                'NO': { exchange: 'OSL',    locale: 'no',    label: 'Aksjer i dag' },
+                'DE': { exchange: 'XETR',   locale: 'de_DE', label: 'Aktien heute' },
+                'GB': { exchange: 'LSE',    locale: 'en',    label: 'Stocks today' },
+                'FR': { exchange: 'EURONEXT', locale: 'fr',  label: 'Actions du jour' },
+                'NL': { exchange: 'EURONEXT', locale: 'nl_NL', label: 'Aandelen vandaag' },
+                'US': { exchange: 'US',     locale: 'en',    label: 'Stocks today' }
+            };
+            var fallback = { exchange: 'US', locale: 'en', label: 'Stocks today' };
+
+            fetch('https://ipapi.co/json/')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var info = exchangeMap[data.country_code] || fallback;
+                    renderWidget(info);
+                })
+                .catch(function() {
+                    renderWidget(fallback);
+                });
+
+            function renderWidget(info) {
+                var wrapper = document.getElementById('tradingview-widget-wrapper');
+                wrapper.innerHTML =
+                    '<div class="tradingview-widget-container">' +
+                    '  <div class="tradingview-widget-container__widget"></div>' +
+                    '  <div class="tradingview-widget-copyright">' +
+                    '    <a href="https://www.tradingview.com/markets/" rel="noopener nofollow" target="_blank">' +
+                    '      <span class="blue-text">' + info.label + '</span>' +
+                    '    </a><span class="trademark"> by TradingView</span>' +
+                    '  </div>' +
+                    '</div>';
+                var s = document.createElement('script');
+                s.type = 'text/javascript';
+                s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-hotlists.js';
+                s.async = true;
+                s.textContent = JSON.stringify({
+                    "exchange": info.exchange,
+                    "colorTheme": "dark",
+                    "dateRange": "12M",
+                    "showChart": true,
+                    "locale": info.locale,
+                    "largeChartUrl": "",
+                    "isTransparent": false,
+                    "showSymbolLogo": false,
+                    "showFloatingTooltip": false,
+                    "plotLineColorGrowing": "rgba(41, 98, 255, 1)",
+                    "plotLineColorFalling": "rgba(41, 98, 255, 1)",
+                    "gridLineColor": "rgba(240, 243, 250, 0)",
+                    "scaleFontColor": "#DBDBDB",
+                    "belowLineFillColorGrowing": "rgba(41, 98, 255, 0.12)",
+                    "belowLineFillColorFalling": "rgba(41, 98, 255, 0.12)",
+                    "belowLineFillColorGrowingBottom": "rgba(41, 98, 255, 0)",
+                    "belowLineFillColorFallingBottom": "rgba(41, 98, 255, 0)",
+                    "symbolActiveColor": "rgba(41, 98, 255, 0.12)",
+                    "width": "100%",
+                    "height": "550"
+                });
+                wrapper.querySelector('.tradingview-widget-container').appendChild(s);
+            }
+        })();
+        </script>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-content">
+    <div class="calculator">
+        <!-- Auth Bar (hidden until logged in) -->
+        <div class="auth-bar" id="authBar" style="display:none;">
+            <div id="authLoggedOut" style="display:none;">
+                <span>Log ind for at oprette fakturaer</span>
+                <button class="btn-auth" onclick="showAuthModal('login')">Log ind</button>
+            </div>
+            <div id="authLoggedIn" style="display:none;">
+                <span id="authUserEmail"></span>
+                <button class="btn-auth btn-auth-logout" onclick="handleSignOut()">Log ud</button>
+            </div>
+        </div>
+
+        <h1>Dansk Moms Beregner</h1>
+        <div class="site-counter" id="siteCounter">📊 <strong>0</strong> fakturaer oprettet på siden</div>
+        
+        <div class="input-group">
+            <label>Vælg land / Select country</label>
+            <div class="custom-select" id="vatCountrySelect">
+                <div class="custom-select-trigger" id="vatCountryTrigger" onclick="toggleCountryDropdown()">
+                    <img src="https://flagcdn.com/w40/dk.png" alt="DK" class="flag-icon" id="selectedFlag">
+                    <span id="selectedCountryText">Danmark / Denmark — 25%</span>
+                    <span class="custom-select-arrow">▾</span>
+                </div>
+                <div class="custom-select-options" id="vatCountryOptions">
+                    <div class="custom-select-option" data-value="0.17" data-flag="lu" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/lu.png" alt="LU" class="flag-icon"> Luxembourg — 17%
+                    </div>
+                    <div class="custom-select-option" data-value="0.19" data-flag="de" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/de.png" alt="DE" class="flag-icon"> Tyskland / Germany — 19%
+                    </div>
+                    <div class="custom-select-option" data-value="0.20" data-flag="fr" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/fr.png" alt="FR" class="flag-icon"> Frankrig / France — 20%
+                    </div>
+                    <div class="custom-select-option" data-value="0.20" data-flag="gb" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/gb.png" alt="UK" class="flag-icon"> Storbritannien / UK — 20%
+                    </div>
+                    <div class="custom-select-option" data-value="0.21" data-flag="nl" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/nl.png" alt="NL" class="flag-icon"> Holland / Netherlands — 21%
+                    </div>
+                    <div class="custom-select-option" data-value="0.21" data-flag="be" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/be.png" alt="BE" class="flag-icon"> Belgien / Belgium — 21%
+                    </div>
+                    <div class="custom-select-option" data-value="0.23" data-flag="ie" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/ie.png" alt="IE" class="flag-icon"> Irland / Ireland — 23%
+                    </div>
+                    <div class="custom-select-option" data-value="0.23" data-flag="pl" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/pl.png" alt="PL" class="flag-icon"> Polen / Poland — 23%
+                    </div>
+                    <div class="custom-select-option" data-value="0.23" data-flag="pt" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/pt.png" alt="PT" class="flag-icon"> Portugal — 23%
+                    </div>
+                    <div class="custom-select-option selected" data-value="0.25" data-flag="dk" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/dk.png" alt="DK" class="flag-icon"> Danmark / Denmark — 25%
+                    </div>
+                    <div class="custom-select-option" data-value="0.25" data-flag="se" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/se.png" alt="SE" class="flag-icon"> Sverige / Sweden — 25%
+                    </div>
+                    <div class="custom-select-option" data-value="0.25" data-flag="no" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/no.png" alt="NO" class="flag-icon"> Norge / Norway — 25%
+                    </div>
+                    <div class="custom-select-option" data-value="0.25" data-flag="hr" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/hr.png" alt="HR" class="flag-icon"> Kroatien / Croatia — 25%
+                    </div>
+                    <div class="custom-select-option" data-value="0.27" data-flag="hu" onclick="selectCountry(this)">
+                        <img src="https://flagcdn.com/w40/hu.png" alt="HU" class="flag-icon"> Ungarn / Hungary — 27%
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="amount">Indtast beløb / Enter amount</label>
+            <input type="number" id="amount" placeholder="0.00" step="0.01" min="0" oninput="updateCalculations()">
+        </div>
+
+        <div class="button-group">
+            <button class="btn-add" id="btnAdd" onclick="addMoms()">Tilføj moms (25%)</button>
+            <button class="btn-remove" id="btnRemove" onclick="removeMoms()">Fjern moms (25%)</button>
+        </div>
+
+        <div class="results" id="results" style="display: none;">
+            <div class="result-row">
+                <span class="result-label">Beløb uden moms:</span>
+                <span class="result-value" id="withoutMoms">0,00 kr</span>
+            </div>
+            <div class="result-row">
+                <span class="result-label" id="momsAmountLabel">Moms (25%):</span>
+                <span class="result-value" id="momsAmount">0,00 kr</span>
+            </div>
+            <div class="result-row">
+                <span class="result-label">Beløb med moms:</span>
+                <span class="result-value" id="withMoms">0,00 kr</span>
+            </div>
+        </div>
+
+        <div class="currency-converter" id="usdConverter">
+            <h3>💱 Valutaomregner</h3>
+            <div id="oanda_ecc">
+                <span style="color:#000; text-decoration:none; font-size:9px; float:left;">Currency Converter <a id="oanda_cc_link" style="color:#000; font-size:9px;" href="https://www.oanda.com/currency/converter/">by OANDA</a></span>
+                <script src="https://www.oanda.com/embedded/converter/get/b2FuZGFlY2N1c2VyLy9kZWZhdWx0/?lang=en"></script>
+            </div>
+        </div>
+
+        <div class="moms-rate" id="momsRateLabel">Moms: 25%</div>
+
+        <div class="invoice-section" id="invoiceSection">
+            <h3>📄 Opret Faktura<span id="vatBadge" style="display: none;" class="vat-badge">✓ Moms tilføjet (25%)</span></h3>
+            <div id="invoiceCounter" class="invoice-counter"></div>
+            <div class="invoice-form">
+                <div class="invoice-row">
+                    <div class="invoice-input-group">
+                        <label for="invoiceNumber">Fakturanummer *</label>
+                        <input type="text" id="invoiceNumber" placeholder="F-2024-001">
+                    </div>
+                    <div class="invoice-input-group">
+                        <label for="invoiceDate">Fakturadato *</label>
+                        <input type="date" id="invoiceDate">
+                    </div>
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="companyName">Dit firmanavn *</label>
+                    <input type="text" id="companyName" placeholder="Mit Firma ApS">
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="companyAddress">Din adresse</label>
+                    <textarea id="companyAddress" placeholder="Vejnavn 123&#10;1234 By"></textarea>
+                </div>
+
+                <div class="invoice-row">
+                    <div class="invoice-input-group">
+                        <label for="companyVAT">CVR-nummer</label>
+                        <input type="text" id="companyVAT" placeholder="12345678">
+                    </div>
+                    <div class="invoice-input-group">
+                        <label for="companyEmail">Email</label>
+                        <input type="email" id="companyEmail" placeholder="info@mitfirma.dk">
+                    </div>
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="customerName">Kunde navn *</label>
+                    <input type="text" id="customerName" placeholder="Kundens navn">
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="customerEmail">Kunde email *</label>
+                    <input type="email" id="customerEmail" placeholder="kunde@email.dk">
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="customerAddress">Kunde adresse</label>
+                    <textarea id="customerAddress" placeholder="Kunde Vejnavn 456&#10;5678 By"></textarea>
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="customerVAT">Kunde CVR-nummer</label>
+                    <input type="text" id="customerVAT" placeholder="12345678">
+                </div>
+
+                <div class="invoice-input-group">
+                    <label for="invoiceDescription">Beskrivelse *</label>
+                    <textarea id="invoiceDescription" placeholder="Beskrivelse af ydelse eller produkt"></textarea>
+                </div>
+
+                <div class="invoice-row">
+                    <div class="invoice-input-group">
+                        <label for="invoiceBaseAmount">Beløb uden moms</label>
+                        <input type="number" id="invoiceBaseAmount" placeholder="0.00" step="0.01" readonly style="background: #f0f0f0;">
+                    </div>
+                    <div class="invoice-input-group">
+                        <label for="invoiceTotalAmount">Total med moms</label>
+                        <input type="number" id="invoiceTotalAmount" placeholder="0.00" step="0.01" readonly style="background: #f0f0f0;">
+                    </div>
+                </div>
+
+                <div class="invoice-row">
+                    <div class="invoice-input-group">
+                        <label for="paymentDays">Betalingsfrist (dage)</label>
+                        <input type="number" id="paymentDays" value="14" min="1">
+                    </div>
+                    <div class="invoice-input-group account-number-group">
+                        <label for="accountNumber">💳 Kontonummer <span class="important-badge">VIGTIGT</span></label>
+<input type="text" id="accountNumber" placeholder="" class="account-number-input" autocomplete="off">
+                        <small class="account-hint">👆 Vigtigt for at modtage betaling!</small>
+                    </div>
+                </div>
+
+                <button class="btn-invoice" onclick="generateInvoice()">📄 Generer faktura</button>
+                <button class="btn-copy-invoice" id="copyInvoiceBtn" onclick="copyInvoiceToEmail()" style="display: none;">📧 Send Faktura via Email (PDF)</button>
+                <button class="btn-send-invoice" id="sendInvoiceBtn" onclick="sendInvoicePDF()" style="display: none;">💾 Download PDF Faktura</button>
+            </div>
+
+            <div class="invoice-preview" id="invoicePreview"></div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div class="auth-modal" id="authModal">
+        <div class="auth-modal-content">
+            <h2 id="authModalTitle">Log ind</h2>
+            <div id="authError" class="auth-error" style="display:none;"></div>
+            <div class="auth-form">
+                <div class="invoice-input-group">
+                    <label for="authEmail">Email</label>
+                    <input type="email" id="authEmail" placeholder="din@email.dk">
+                </div>
+                <div class="invoice-input-group">
+                    <label for="authPassword">Adgangskode</label>
+                <input type="password" id="authPassword" placeholder="Min. 6 tegn" onkeydown="if(event.key==='Enter')handleAuthSubmit()">
+                </div>
+                <button class="btn-auth-submit" id="authSubmitBtn" onclick="handleAuthSubmit()">Log ind</button>
+            </div>
+            <p class="auth-toggle">
+                <span id="authToggleText">Har du ikke en konto?</span>
+                <a href="#" id="authToggleLink" onclick="toggleAuthMode(event)">Opret konto</a>
+            </p>
+            <button class="btn-cancel" onclick="closeAuthModal()">Annuller</button>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div class="payment-modal" id="paymentModal">
+        <div class="payment-content">
+            <h2>💳 Køb flere fakturaer</h2>
+            <div class="payment-info">
+                <p>Du har brugt dine <strong>2 gratis fakturaer</strong> i dag.</p>
+                <p><strong>Tilbud:</strong> Køb 10 fakturaer for kun 12 kr!</p>
+                <p style="color: #666; font-size: 12px; margin-top: 8px;">Det er kun 1,20 kr per faktura 🎉</p>
+            </div>
+            <div class="payment-price">12,00 kr</div>
+            <div class="payment-methods">
+                <button onclick="processPayment('paypal')" class="payment-method" id="paypalButton">
+                    💳 Gå til betaling
+                </button>
+            </div>
+            <button class="btn-cancel" onclick="closePaymentModal()">Annuller</button>
+            <div class="payment-note">
+                Betalingen nulstilles hver dag kl. 00:00
+            </div>
+            <div class="payment-security">
+                <span class="security-badge">🔒 Sikker betaling via PayPal</span>
+                <div style="margin-top: 10px; font-size: 11px; color: #999;">
+                    Du bliver videresendt til PayPal for at gennemføre købet
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="company-info">
+        <div class="company-details">
+            <p><strong>Firma:</strong> Luxsnus</p>
+            <p><strong>Cvr:</strong> 30941063</p>
+            <p><strong>Telefon:</strong> <a href="tel: +45 53834321" style="text-decoration: underline;">5383 4321</a></p>
+            <p><strong>Adresse:</strong> Gymnasievej 19 2625 Vallensbæk</p>
+            <p><strong>Email:</strong> Info@danskmomsberegner.dk</p>
+        </div>
+        <div class="footer-links">
+            <a href="handelsbetingelser.html">Handelsbetingelser</a>
+        </div>
+    </footer>
+
+    </div><!-- end main-content -->
+
+    <!-- Right Sidebar: Weather Widget -->
+    <aside class="ad-sidebar ad-sidebar-right">
+        <iframe
+            src="https://api.wo-cloud.com/content/widget/?geoObjectKey=13284417&language=da&region=DK&timeFormat=HH:mm&windUnit=mps&systemOfMeasurement=metric&temperatureUnit=celsius"
+            name="CW2"
+            scrolling="no"
+            width="100%"
+            height="318"
+            frameborder="0"
+            style="border: 1px solid #003959; border-radius: 8px;">
+        </iframe>
+
+        <!-- Danish News Widget -->
+        <div class="news-widget">
+            <div class="news-widget-header">
+                <span class="news-widget-icon">📰</span> Seneste Nyheder
+            </div>
+            <div class="news-widget-body">
+                <iframe
+                    src="https://rss.app/embed/v1/feed/wkc1UpgfDkoIRpwn"
+                    frameborder="0"
+                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;">
+                </iframe>
+            </div>
+        </div>
+    </aside>
+    </div><!-- end page-wrapper -->
+
+    <script src="script.js"></script>
+    <script>
+        // Prevent browser autofill from populating the account number field
+        window.addEventListener('load', function() {
+            setTimeout(function() {
+                var field = document.getElementById('accountNumber');
+                if (field) field.value = '';
+            }, 200);
+        });
+    </script>
+</body>
+</html>
